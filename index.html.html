@@ -1,0 +1,1733 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CryptoTrader Pro v3 | Scanner MTF Binance</title>
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            --bg-primary: #08090c; --bg-secondary: #0f1115; --bg-tertiary: #161a21;
+            --bg-card: #12151b; --border: #252a35;
+            --text-primary: #f0f2f5; --text-secondary: #8a919e; --text-muted: #4a5568;
+            --green: #10b981; --green-bg: rgba(16,185,129,0.12);
+            --red: #ef4444; --red-bg: rgba(239,68,68,0.12);
+            --yellow: #f59e0b; --yellow-bg: rgba(245,158,11,0.12);
+            --blue: #3b82f6; --purple: #8b5cf6; --cyan: #06b6d4;
+        }
+        * { margin:0; padding:0; box-sizing:border-box; }
+        body { font-family:'Inter',sans-serif; background:var(--bg-primary); color:var(--text-primary); min-height:100vh; }
+        
+        /* Alert Banner */
+        .alert-banner { position:fixed; top:0; left:0; right:0; z-index:1000; display:none; flex-direction:column; animation:slideDown .4s; }
+        .alert-banner.show { display:flex; }
+        .alert-banner.buy { background:linear-gradient(135deg,#064e3b,#047857); border-bottom:3px solid var(--green); }
+        .alert-banner.sell { background:linear-gradient(135deg,#7f1d1d,#b91c1c); border-bottom:3px solid var(--red); }
+        .alert-main { display:flex; justify-content:space-between; align-items:center; padding:1rem 2rem; }
+        .alert-left { display:flex; align-items:center; gap:1rem; }
+        .alert-icon { width:50px; height:50px; border-radius:12px; display:flex; align-items:center; justify-content:center; font-size:1.5rem; background:rgba(255,255,255,.15); }
+        .alert-content h3 { font-size:1.1rem; color:#fff; }
+        .alert-content p { font-size:.8rem; color:rgba(255,255,255,.8); }
+        .alert-right { display:flex; gap:.5rem; }
+        .alert-btn { padding:.5rem 1rem; border:none; border-radius:6px; font-weight:600; cursor:pointer; }
+        .alert-btn.primary { background:#fff; color:#111; }
+        .alert-btn.secondary { background:rgba(255,255,255,.2); color:#fff; }
+        .alert-close { position:absolute; top:.5rem; right:1rem; background:none; border:none; color:#fff; font-size:1.2rem; cursor:pointer; }
+        .alert-progress { height:3px; background:rgba(255,255,255,.2); }
+        .alert-progress-bar { height:100%; background:#fff; animation:shrink 10s linear forwards; }
+        @keyframes shrink { from{width:100%} to{width:0} }
+        @keyframes slideDown { from{transform:translateY(-100%)} to{transform:translateY(0)} }
+        
+        /* Header */
+        .header { background:var(--bg-secondary); border-bottom:1px solid var(--border); padding:.5rem 1rem; display:flex; justify-content:space-between; align-items:center; position:sticky; top:0; z-index:100; }
+        .logo { display:flex; align-items:center; gap:.5rem; }
+        .logo-icon { width:32px; height:32px; background:linear-gradient(135deg,var(--green),var(--cyan)); border-radius:8px; display:flex; align-items:center; justify-content:center; font-weight:700; font-size:.8rem; }
+        .logo-text { font-size:1rem; font-weight:700; }
+        .logo-badge { background:linear-gradient(135deg,var(--purple),var(--blue)); color:#fff; font-size:.5rem; padding:.1rem .3rem; border-radius:3px; font-weight:700; }
+        .header-center { display:flex; gap:1rem; align-items:center; }
+        .market-stat { text-align:center; padding:0 .75rem; border-right:1px solid var(--border); }
+        .market-stat:last-child { border-right:none; }
+        .market-stat-label { font-size:.55rem; color:var(--text-muted); text-transform:uppercase; }
+        .market-stat-value { font-family:'IBM Plex Mono',monospace; font-size:.75rem; font-weight:600; }
+        .header-right { display:flex; align-items:center; gap:.5rem; }
+        .status { display:flex; align-items:center; gap:.3rem; padding:.3rem .6rem; background:var(--bg-tertiary); border-radius:12px; font-size:.7rem; }
+        .status-dot { width:6px; height:6px; border-radius:50%; }
+        .status-dot.live { background:var(--green); box-shadow:0 0 6px var(--green); }
+        .status-dot.loading { background:var(--yellow); animation:blink 1s infinite; }
+        .status-dot.error { background:var(--red); }
+        @keyframes blink { 0%,100%{opacity:1} 50%{opacity:.3} }
+        
+        /* Universe Tabs */
+        .universe-tabs { display:flex; background:var(--bg-secondary); border-bottom:1px solid var(--border); padding:0 1rem; overflow-x:auto; }
+        .universe-tab { padding:.6rem 1rem; font-size:.7rem; font-weight:600; color:var(--text-muted); cursor:pointer; border-bottom:2px solid transparent; white-space:nowrap; }
+        .universe-tab:hover { color:var(--text-primary); }
+        .universe-tab.active { color:var(--blue); border-bottom-color:var(--blue); }
+        .universe-tab .count { background:var(--bg-tertiary); padding:.1rem .4rem; border-radius:8px; margin-left:.3rem; font-size:.6rem; }
+        
+        /* Main Layout */
+        .main { display:grid; grid-template-columns:1fr 320px; min-height:calc(100vh - 90px); }
+        
+        /* Top Picks Section */
+        .top-picks { display:grid; grid-template-columns:1fr 1fr; gap:1rem; padding:1rem; background:var(--bg-secondary); border-bottom:1px solid var(--border); }
+        .top-pick-card { background:var(--bg-card); border:1px solid var(--border); border-radius:10px; overflow:hidden; }
+        .top-pick-card.buy { border-top:3px solid var(--green); }
+        .top-pick-card.sell { border-top:3px solid var(--red); }
+        .top-pick-header { padding:.6rem .8rem; background:var(--bg-secondary); display:flex; justify-content:space-between; align-items:center; }
+        .top-pick-title { font-weight:700; font-size:.8rem; display:flex; align-items:center; gap:.4rem; }
+        .top-pick-subtitle { font-size:.6rem; color:var(--text-muted); }
+        .top-pick-list { padding:.4rem; }
+        .top-item { display:grid; grid-template-columns:auto 1fr auto auto; align-items:center; gap:.5rem; padding:.5rem; border-radius:6px; cursor:pointer; margin-bottom:2px; }
+        .top-item:hover { background:var(--bg-tertiary); }
+        .top-rank { width:20px; height:20px; border-radius:5px; display:flex; align-items:center; justify-content:center; font-size:.6rem; font-weight:700; }
+        .top-rank.gold { background:linear-gradient(135deg,#fbbf24,#f59e0b); color:#000; }
+        .top-rank.silver { background:linear-gradient(135deg,#9ca3af,#6b7280); color:#fff; }
+        .top-rank.bronze { background:linear-gradient(135deg,#d97706,#b45309); color:#fff; }
+        .top-rank.normal { background:var(--bg-tertiary); color:var(--text-muted); }
+        .top-info { display:flex; align-items:center; gap:.4rem; }
+        .top-symbol { font-weight:600; font-size:.75rem; }
+        .top-conf { font-family:'IBM Plex Mono',monospace; font-size:.65rem; }
+        .top-timing { font-size:.5rem; padding:.15rem .3rem; border-radius:3px; font-weight:600; }
+        .top-timing.optimal { background:var(--green); color:#fff; }
+        .top-timing.bon { background:#22c55e; color:#fff; }
+        .top-timing.acceptable { background:var(--yellow); color:#000; }
+        .top-timing.tardif { background:#f97316; color:#fff; }
+        .top-rr { text-align:right; }
+        .top-rr-value { font-family:'IBM Plex Mono',monospace; font-size:.65rem; font-weight:600; }
+        .top-rr-label { font-size:.5rem; color:var(--text-muted); }
+        .top-badge { font-size:.55rem; padding:.2rem .4rem; border-radius:4px; font-weight:600; }
+        .top-badge.ok { background:var(--green-bg); color:var(--green); }
+        .top-badge.watch { background:var(--yellow-bg); color:var(--yellow); }
+        
+        /* Scanner Grid */
+        .scanner-section { padding:.5rem; overflow-y:auto; max-height:calc(100vh - 250px); }
+        .scanner-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(280px, 1fr)); gap:.5rem; }
+        .scan-card { background:var(--bg-card); border:1px solid var(--border); border-radius:8px; overflow:hidden; cursor:pointer; transition:all .2s; }
+        .scan-card:hover { border-color:var(--blue); transform:translateY(-2px); }
+        .scan-card.strong-buy { border-left:3px solid var(--green); }
+        .scan-card.buy { border-left:3px solid #22c55e; }
+        .scan-card.strong-sell { border-left:3px solid var(--red); }
+        .scan-card.sell { border-left:3px solid #f97316; }
+        .scan-header { display:flex; justify-content:space-between; align-items:center; padding:.5rem .6rem; background:var(--bg-secondary); }
+        .scan-crypto { display:flex; align-items:center; gap:.4rem; }
+        .scan-icon { width:24px; height:24px; border-radius:50%; background:var(--bg-tertiary); }
+        .scan-icon img { width:100%; height:100%; border-radius:50%; }
+        .scan-name { font-weight:600; font-size:.75rem; }
+        .scan-price { font-family:'IBM Plex Mono',monospace; font-size:.65rem; color:var(--text-secondary); }
+        .scan-signal { display:flex; align-items:center; gap:.3rem; }
+        .scan-tag { padding:.2rem .4rem; border-radius:4px; font-size:.6rem; font-weight:700; }
+        .scan-tag.buy { background:var(--green); color:#fff; }
+        .scan-tag.sell { background:var(--red); color:#fff; }
+        .scan-conf { font-family:'IBM Plex Mono',monospace; font-size:.65rem; font-weight:600; }
+        .scan-body { padding:.5rem .6rem; }
+        .scan-row { display:flex; justify-content:space-between; align-items:center; margin-bottom:.3rem; }
+        .scan-label { font-size:.55rem; color:var(--text-muted); text-transform:uppercase; }
+        .scan-value { font-family:'IBM Plex Mono',monospace; font-size:.65rem; font-weight:500; }
+        .scan-mtf { display:flex; gap:2px; }
+        .scan-dot { width:8px; height:8px; border-radius:2px; }
+        .scan-dot.bull { background:var(--green); }
+        .scan-dot.bear { background:var(--red); }
+        .scan-dot.neut { background:var(--text-muted); }
+        .scan-levels { display:grid; grid-template-columns:repeat(4,1fr); gap:.2rem; margin-top:.4rem; padding-top:.4rem; border-top:1px solid var(--border); }
+        .scan-lvl { text-align:center; }
+        .scan-lvl-label { font-size:.5rem; color:var(--text-muted); }
+        .scan-lvl-value { font-family:'IBM Plex Mono',monospace; font-size:.6rem; font-weight:600; }
+        .scan-footer { display:flex; justify-content:space-between; align-items:center; padding:.4rem .6rem; background:var(--bg-tertiary); }
+        .scan-reason { font-size:.55rem; color:var(--text-secondary); flex:1; }
+        .scan-quality { display:flex; align-items:center; gap:.3rem; }
+        .quality-badge { font-size:.55rem; padding:.15rem .35rem; border-radius:3px; font-weight:600; }
+        .quality-badge.ok { background:var(--green); color:#fff; }
+        .quality-badge.watch { background:var(--yellow); color:#000; }
+        .quality-badge.risk { background:var(--red); color:#fff; }
+        
+        /* Detail Panel */
+        .detail-panel { background:var(--bg-secondary); border-left:1px solid var(--border); overflow-y:auto; }
+        .detail-header { padding:.8rem; border-bottom:1px solid var(--border); }
+        .detail-crypto { display:flex; align-items:center; gap:.6rem; margin-bottom:.5rem; }
+        .detail-icon { width:40px; height:40px; border-radius:50%; }
+        .detail-icon img { width:100%; height:100%; border-radius:50%; }
+        .detail-name { font-size:1.1rem; font-weight:700; }
+        .detail-pair { font-size:.7rem; color:var(--text-muted); }
+        .detail-price { font-family:'IBM Plex Mono',monospace; font-size:1.4rem; font-weight:700; }
+        .detail-change { font-size:.75rem; padding:.2rem .5rem; border-radius:4px; margin-left:.5rem; }
+        .detail-change.pos { background:var(--green-bg); color:var(--green); }
+        .detail-change.neg { background:var(--red-bg); color:var(--red); }
+        .detail-stats { display:grid; grid-template-columns:repeat(2,1fr); gap:.4rem; margin-top:.5rem; }
+        .detail-stat { background:var(--bg-tertiary); padding:.4rem; border-radius:5px; }
+        .detail-stat-label { font-size:.55rem; color:var(--text-muted); }
+        .detail-stat-value { font-family:'IBM Plex Mono',monospace; font-size:.7rem; font-weight:600; }
+        
+        .detail-section { padding:.6rem .8rem; border-bottom:1px solid var(--border); }
+        .detail-section-title { font-size:.65rem; font-weight:600; color:var(--text-muted); text-transform:uppercase; margin-bottom:.4rem; display:flex; align-items:center; gap:.3rem; }
+        
+        .signal-box { background:var(--bg-card); border-radius:8px; padding:.6rem; margin-bottom:.5rem; }
+        .signal-box.buy { border:1px solid var(--green); background:var(--green-bg); }
+        .signal-box.sell { border:1px solid var(--red); background:var(--red-bg); }
+        .signal-box.hold { border:1px solid var(--border); }
+        .signal-action { font-size:1rem; font-weight:700; margin-bottom:.3rem; }
+        .signal-meta { font-size:.7rem; color:var(--text-secondary); }
+        
+        .mtf-mini { display:grid; grid-template-columns:repeat(5,1fr); gap:.2rem; }
+        .mtf-mini-item { text-align:center; padding:.3rem; background:var(--bg-tertiary); border-radius:4px; }
+        .mtf-mini-tf { font-size:.5rem; color:var(--text-muted); }
+        .mtf-mini-val { font-size:.65rem; font-weight:600; }
+        .mtf-mini-item.bull { background:var(--green-bg); }
+        .mtf-mini-item.bull .mtf-mini-val { color:var(--green); }
+        .mtf-mini-item.bear { background:var(--red-bg); }
+        .mtf-mini-item.bear .mtf-mini-val { color:var(--red); }
+        
+        .entry-box { background:var(--bg-card); border-radius:6px; padding:.5rem; }
+        .entry-row { display:flex; justify-content:space-between; align-items:center; margin-bottom:.3rem; }
+        .entry-timing-badge { padding:.25rem .5rem; border-radius:4px; font-size:.65rem; font-weight:700; }
+        .entry-timing-badge.optimal { background:var(--green); color:#fff; }
+        .entry-timing-badge.bon { background:#22c55e; color:#fff; }
+        .entry-timing-badge.acceptable { background:var(--yellow); color:#000; }
+        .entry-timing-badge.tardif { background:#f97316; color:#fff; }
+        .entry-timing-badge.premature { background:var(--purple); color:#fff; }
+        .entry-note { font-size:.65rem; color:var(--text-secondary); margin-top:.3rem; }
+        
+        .levels-grid { display:grid; grid-template-columns:repeat(2,1fr); gap:.3rem; }
+        .level-item { background:var(--bg-card); padding:.4rem; border-radius:5px; text-align:center; }
+        .level-label { font-size:.5rem; color:var(--text-muted); text-transform:uppercase; }
+        .level-value { font-family:'IBM Plex Mono',monospace; font-size:.75rem; font-weight:600; }
+        .level-pct { font-size:.55rem; }
+        
+        .rr-box { background:var(--bg-card); border-radius:6px; padding:.5rem; display:flex; justify-content:space-around; }
+        .rr-item { text-align:center; }
+        .rr-label { font-size:.5rem; color:var(--text-muted); }
+        .rr-value { font-family:'IBM Plex Mono',monospace; font-size:.85rem; font-weight:700; }
+        .rr-value.good { color:var(--green); }
+        .rr-value.bad { color:var(--red); }
+        
+        .exit-list { display:flex; flex-direction:column; gap:.2rem; }
+        .exit-item { display:flex; align-items:center; gap:.3rem; padding:.3rem .4rem; background:var(--bg-card); border-radius:4px; font-size:.6rem; }
+        .exit-item.urgent { background:var(--red-bg); border:1px solid var(--red); }
+        .exit-type { font-weight:600; color:var(--text-muted); min-width:35px; }
+        .exit-cond { color:var(--text-secondary); flex:1; }
+        .exit-act { font-weight:600; color:var(--yellow); }
+        
+        .positive { color:var(--green); }
+        .negative { color:var(--red); }
+        
+        /* Mode Tabs (Spot/Futures) */
+        .mode-tabs { display:flex; background:var(--bg-primary); border-bottom:1px solid var(--border); padding:.5rem 1rem; gap:.5rem; }
+        .mode-tab { padding:.6rem 1.2rem; font-size:.75rem; font-weight:700; border-radius:8px; cursor:pointer; transition:all .2s; }
+        .mode-tab.spot { background:var(--bg-tertiary); color:var(--text-muted); }
+        .mode-tab.spot.active { background:linear-gradient(135deg,#059669,#10b981); color:#fff; }
+        .mode-tab.futures { background:var(--bg-tertiary); color:var(--text-muted); }
+        .mode-tab.futures.active { background:linear-gradient(135deg,#7c3aed,#8b5cf6); color:#fff; }
+        .mode-tab .mode-icon { margin-right:.3rem; }
+        
+        /* Futures specific */
+        .futures-grid { display:grid; grid-template-columns:repeat(4, 1fr); gap:.5rem; padding:.5rem; }
+        .futures-card { background:var(--bg-card); border:1px solid var(--border); border-radius:8px; padding:.6rem; cursor:pointer; transition:all .2s; }
+        .futures-card:hover { border-color:var(--purple); }
+        .futures-card.long { border-left:3px solid var(--green); }
+        .futures-card.short { border-left:3px solid var(--red); }
+        .futures-card.scalp { border-left:3px solid var(--cyan); }
+        .futures-header { display:flex; justify-content:space-between; align-items:center; margin-bottom:.4rem; }
+        .futures-symbol { font-weight:700; font-size:.8rem; }
+        .futures-type { font-size:.55rem; padding:.15rem .4rem; border-radius:3px; font-weight:700; }
+        .futures-type.long { background:var(--green); color:#fff; }
+        .futures-type.short { background:var(--red); color:#fff; }
+        .futures-type.scalp { background:var(--cyan); color:#000; }
+        .futures-row { display:flex; justify-content:space-between; font-size:.6rem; margin-bottom:.2rem; }
+        .futures-label { color:var(--text-muted); }
+        .futures-leverage { background:var(--yellow); color:#000; padding:.1rem .3rem; border-radius:3px; font-weight:700; font-size:.55rem; }
+        
+        /* Beginner Analysis Modal */
+        .analysis-modal { display:none; position:fixed; top:0; left:0; right:0; bottom:0; background:rgba(0,0,0,.8); z-index:2000; overflow-y:auto; padding:1rem; }
+        .analysis-modal.show { display:flex; justify-content:center; align-items:flex-start; }
+        .analysis-content { background:var(--bg-secondary); border-radius:12px; max-width:700px; width:100%; margin-top:2rem; border:1px solid var(--border); }
+        .analysis-header { padding:1rem; border-bottom:1px solid var(--border); display:flex; justify-content:space-between; align-items:center; }
+        .analysis-title { font-size:1.1rem; font-weight:700; display:flex; align-items:center; gap:.5rem; }
+        .analysis-close { background:var(--bg-tertiary); border:none; color:var(--text-primary); width:32px; height:32px; border-radius:8px; cursor:pointer; font-size:1.2rem; }
+        .analysis-body { padding:1rem; }
+        
+        .beginner-section { background:var(--bg-card); border-radius:10px; padding:1rem; margin-bottom:1rem; }
+        .beginner-title { font-size:.85rem; font-weight:700; margin-bottom:.6rem; display:flex; align-items:center; gap:.4rem; }
+        .beginner-title .icon { font-size:1.1rem; }
+        .beginner-text { font-size:.75rem; color:var(--text-secondary); line-height:1.6; }
+        .beginner-text strong { color:var(--text-primary); }
+        .beginner-text .green { color:var(--green); font-weight:600; }
+        .beginner-text .red { color:var(--red); font-weight:600; }
+        .beginner-text .yellow { color:var(--yellow); font-weight:600; }
+        
+        .verdict-box { padding:1rem; border-radius:10px; margin-top:1rem; }
+        .verdict-box.buy { background:var(--green-bg); border:2px solid var(--green); }
+        .verdict-box.sell { background:var(--red-bg); border:2px solid var(--red); }
+        .verdict-box.hold { background:var(--yellow-bg); border:2px solid var(--yellow); }
+        .verdict-title { font-size:1rem; font-weight:700; margin-bottom:.5rem; }
+        .verdict-text { font-size:.8rem; line-height:1.5; }
+        
+        .risk-meter { display:flex; align-items:center; gap:.5rem; margin-top:.5rem; }
+        .risk-bar { flex:1; height:8px; background:var(--bg-tertiary); border-radius:4px; overflow:hidden; }
+        .risk-fill { height:100%; border-radius:4px; }
+        .risk-fill.low { width:30%; background:var(--green); }
+        .risk-fill.medium { width:60%; background:var(--yellow); }
+        .risk-fill.high { width:90%; background:var(--red); }
+        .risk-label { font-size:.65rem; font-weight:600; }
+        
+        .checklist { margin-top:.8rem; }
+        .check-item { display:flex; align-items:flex-start; gap:.4rem; padding:.4rem 0; border-bottom:1px solid var(--border); font-size:.7rem; }
+        .check-item:last-child { border-bottom:none; }
+        .check-icon { font-size:.8rem; }
+        .check-text { color:var(--text-secondary); }
+        
+        .action-buttons { display:flex; gap:.5rem; margin-top:1rem; }
+        .action-btn { flex:1; padding:.8rem; border:none; border-radius:8px; font-weight:700; font-size:.8rem; cursor:pointer; transition:all .2s; }
+        .action-btn.primary { background:var(--green); color:#fff; }
+        .action-btn.primary:hover { background:#059669; }
+        .action-btn.secondary { background:var(--bg-tertiary); color:var(--text-primary); }
+        .action-btn.danger { background:var(--red); color:#fff; }
+        
+        /* Responsive */
+        @media(max-width:900px) { 
+            .main { grid-template-columns:1fr; } 
+            .detail-panel { display:none; }
+            .top-picks { grid-template-columns:1fr; }
+            .futures-grid { grid-template-columns:repeat(2, 1fr); }
+        }
+        @media(max-width:600px) {
+            .futures-grid { grid-template-columns:1fr; }
+        }
+        ::-webkit-scrollbar { width:5px; }
+        ::-webkit-scrollbar-track { background:var(--bg-secondary); }
+        ::-webkit-scrollbar-thumb { background:var(--border); border-radius:3px; }
+    </style>
+</head>
+<body>
+    <div class="alert-banner" id="alert-banner">
+        <div class="alert-main">
+            <div class="alert-left">
+                <div class="alert-icon" id="alert-icon">📈</div>
+                <div class="alert-content">
+                    <h3 id="alert-title">Signal Détecté</h3>
+                    <p id="alert-desc">BTC/USDT - Achat Fort 85%</p>
+                </div>
+            </div>
+            <div class="alert-right">
+                <button class="alert-btn primary" onclick="viewAlert()">Voir</button>
+                <button class="alert-btn secondary" onclick="closeAlert()">Ignorer</button>
+            </div>
+        </div>
+        <button class="alert-close" onclick="closeAlert()">×</button>
+        <div class="alert-progress"><div class="alert-progress-bar"></div></div>
+    </div>
+
+    <header class="header">
+        <div class="logo">
+            <div class="logo-icon">CT</div>
+            <div><span class="logo-text">CryptoTrader</span> <span class="logo-badge">PRO v3</span></div>
+        </div>
+        <div class="header-center">
+            <div class="market-stat"><div class="market-stat-label">Universe</div><div class="market-stat-value" id="universe-count">0 coins</div></div>
+            <div class="market-stat"><div class="market-stat-label">Signaux</div><div class="market-stat-value positive" id="signals-count">0</div></div>
+            <div class="market-stat"><div class="market-stat-label">BTC</div><div class="market-stat-value" id="btc-price">$--</div></div>
+            <div class="market-stat"><div class="market-stat-label">BTC 24h</div><div class="market-stat-value" id="btc-change">--%</div></div>
+        </div>
+        <div class="header-right">
+            <div class="status"><span class="status-dot loading" id="status-dot"></span><span id="status-text">Connexion...</span></div>
+        </div>
+    </header>
+
+    <div class="universe-tabs">
+        <div class="universe-tab active" onclick="setTab('confluence')">🎯 Top Confluence <span class="count" id="tab-confluence">0</span></div>
+        <div class="universe-tab" onclick="setTab('volume')">💰 Top Volume <span class="count" id="tab-volume">0</span></div>
+        <div class="universe-tab" onclick="setTab('movers1h')">🚀 Movers 1H <span class="count" id="tab-movers1h">0</span></div>
+        <div class="universe-tab" onclick="setTab('movers24h')">📈 Movers 24H <span class="count" id="tab-movers24h">0</span></div>
+        <div class="universe-tab" onclick="setTab('volatility')">⚡ Volatilité <span class="count" id="tab-volatility">0</span></div>
+    </div>
+
+    <!-- Mode Spot / Futures -->
+    <div class="mode-tabs">
+        <div class="mode-tab spot active" onclick="setMode('spot')"><span class="mode-icon">💰</span> SPOT</div>
+        <div class="mode-tab futures" onclick="setMode('futures')"><span class="mode-icon">⚡</span> FUTURES</div>
+    </div>
+
+    <!-- ========== SPOT SECTION ========== -->
+    <div id="spot-section">
+        <div class="top-picks">
+            <div class="top-pick-card buy">
+                <div class="top-pick-header">
+                    <div class="top-pick-title">🟢 TOP 5 ACHATS SPOT</div>
+                    <div class="top-pick-subtitle">Acheter et conserver</div>
+                </div>
+                <div class="top-pick-list" id="top-buy-list">
+                    <div style="padding:1rem;text-align:center;color:var(--text-muted);font-size:.7rem">Analyse en cours...</div>
+                </div>
+            </div>
+            <div class="top-pick-card sell">
+                <div class="top-pick-header">
+                    <div class="top-pick-title">🔴 TOP 5 VENTES SPOT</div>
+                    <div class="top-pick-subtitle">Prendre vos profits</div>
+                </div>
+                <div class="top-pick-list" id="top-sell-list">
+                    <div style="padding:1rem;text-align:center;color:var(--text-muted);font-size:.7rem">Analyse en cours...</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========== FUTURES SECTION ========== -->
+    <div id="futures-section" style="display:none;">
+        <div class="top-picks">
+            <!-- FUTURES LONG -->
+            <div class="top-pick-card buy">
+                <div class="top-pick-header">
+                    <div class="top-pick-title">🟢 TOP 5 LONG</div>
+                    <div class="top-pick-subtitle">Position haussière avec levier</div>
+                </div>
+                <div class="top-pick-list" id="top-long-list">
+                    <div style="padding:1rem;text-align:center;color:var(--text-muted);font-size:.7rem">Analyse en cours...</div>
+                </div>
+            </div>
+            <!-- FUTURES SHORT -->
+            <div class="top-pick-card sell">
+                <div class="top-pick-header">
+                    <div class="top-pick-title">🔴 TOP 5 SHORT</div>
+                    <div class="top-pick-subtitle">Position baissière avec levier</div>
+                </div>
+                <div class="top-pick-list" id="top-short-list">
+                    <div style="padding:1rem;text-align:center;color:var(--text-muted);font-size:.7rem">Analyse en cours...</div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- SCALPING SECTION -->
+        <div style="padding:.5rem 1rem;">
+            <div style="display:flex;align-items:center;gap:.5rem;margin-bottom:.5rem;">
+                <span style="font-size:1rem;">⚡</span>
+                <span style="font-weight:700;font-size:.85rem;">SCALPING FUTURES</span>
+                <span style="font-size:.6rem;color:var(--cyan);background:rgba(6,182,212,.15);padding:.2rem .5rem;border-radius:4px;">Trades rapides 5-15min</span>
+            </div>
+            <div class="futures-grid" id="scalping-grid">
+                <div style="grid-column:1/-1;padding:1rem;text-align:center;color:var(--text-muted);font-size:.7rem">Scan des opportunités scalping...</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========== ANALYSE DEBUTANT MODAL ========== -->
+    <div class="analysis-modal" id="analysis-modal">
+        <div class="analysis-content">
+            <div class="analysis-header">
+                <div class="analysis-title">
+                    <span id="modal-icon">📊</span>
+                    <span id="modal-title">Analyse Détaillée</span>
+                </div>
+                <button class="analysis-close" onclick="closeModal()">×</button>
+            </div>
+            <div class="analysis-body" id="modal-body">
+                <!-- Content will be injected -->
+            </div>
+        </div>
+    </div>
+
+    <main class="main">
+        <div class="scanner-section">
+            <div class="scanner-grid" id="scanner-grid">
+                <div style="grid-column:1/-1;padding:2rem;text-align:center;color:var(--text-muted)">Chargement du scanner Binance...</div>
+            </div>
+        </div>
+
+        <div class="detail-panel" id="detail-panel">
+            <div class="detail-header">
+                <div class="detail-crypto">
+                    <div class="detail-icon" id="detail-icon"></div>
+                    <div>
+                        <div class="detail-name" id="detail-name">--</div>
+                        <div class="detail-pair" id="detail-pair">--/USDT</div>
+                    </div>
+                </div>
+                <div style="display:flex;align-items:center;">
+                    <span class="detail-price" id="detail-price">$--</span>
+                    <span class="detail-change pos" id="detail-change">+0%</span>
+                </div>
+                <div class="detail-stats">
+                    <div class="detail-stat"><div class="detail-stat-label">Vol 24h</div><div class="detail-stat-value" id="detail-vol">$--</div></div>
+                    <div class="detail-stat"><div class="detail-stat-label">ATR</div><div class="detail-stat-value" id="detail-atr">$--</div></div>
+                    <div class="detail-stat"><div class="detail-stat-label">High</div><div class="detail-stat-value positive" id="detail-high">$--</div></div>
+                    <div class="detail-stat"><div class="detail-stat-label">Low</div><div class="detail-stat-value negative" id="detail-low">$--</div></div>
+                </div>
+            </div>
+
+            <div class="detail-section">
+                <div class="detail-section-title">📊 Signal MTF</div>
+                <div class="signal-box hold" id="signal-box">
+                    <div class="signal-action" id="signal-action">ATTENDRE</div>
+                    <div class="signal-meta" id="signal-meta">Analyse en cours...</div>
+                </div>
+                <div class="mtf-mini" id="mtf-mini"></div>
+            </div>
+
+            <div class="detail-section">
+                <div class="detail-section-title">⏱️ Timing d'Entrée</div>
+                <div class="entry-box">
+                    <div class="entry-row">
+                        <span class="entry-timing-badge acceptable" id="entry-badge">--</span>
+                        <span class="scan-value" id="entry-quality">--</span>
+                    </div>
+                    <div class="entry-note" id="entry-note">--</div>
+                </div>
+            </div>
+
+            <div class="detail-section">
+                <div class="detail-section-title">🎯 Niveaux</div>
+                <div class="levels-grid" id="levels-grid"></div>
+            </div>
+
+            <div class="detail-section">
+                <div class="detail-section-title">📐 Risk/Reward</div>
+                <div class="rr-box" id="rr-box"></div>
+            </div>
+
+            <div class="detail-section">
+                <div class="detail-section-title">🚪 Règles de Sortie</div>
+                <div class="exit-list" id="exit-list"></div>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        // ===== CONFIG =====
+        const CONFIG = {
+            TOP_UNIVERSE: 50,       // Top coins by volume to scan
+            TOP_ANALYZE: 30,        // Coins for full MTF analysis
+            MIN_VOLUME: 10000000,   // Min 24h volume ($10M)
+            MIN_RR_TP1: 1.0,        // Min R:R for TP1
+            MIN_RR_TP2: 2.0,        // Min R:R for TP2
+            REFRESH_TICKER: 10000,  // Ticker refresh (10s)
+            REFRESH_KLINES: 60000,  // Klines refresh (60s)
+            ALERT_COOLDOWN: 180000  // 3 min cooldown
+        };
+        
+        const TFS = ['5m', '15m', '1h', '4h', '1d'];
+        const state = {
+            universe: [],           // All tradeable coins
+            tickers: {},            // Binance 24h tickers
+            ohlcv: {},              // OHLCV data per symbol/tf
+            indicators: {},         // Calculated indicators
+            analysis: {},           // MTF analysis results
+            scalping: {},           // Scalping signals
+            selected: null,         // Currently selected coin
+            tab: 'confluence',      // Current tab
+            mode: 'spot',           // spot or futures
+            alertCooldowns: {},
+            lastKlinesFetch: 0
+        };
+
+        // ===== INDICATORS (Wilder) =====
+        function calcRMA(data, period) {
+            if (data.length < period) return data[data.length - 1] || 0;
+            let rma = data.slice(0, period).reduce((a, b) => a + b, 0) / period;
+            for (let i = period; i < data.length; i++) {
+                rma = (rma * (period - 1) + data[i]) / period;
+            }
+            return rma;
+        }
+
+        function calcRSI(closes, period = 14) {
+            if (closes.length < period + 1) return 50;
+            const gains = [], losses = [];
+            for (let i = 1; i < closes.length; i++) {
+                const change = closes[i] - closes[i - 1];
+                gains.push(change > 0 ? change : 0);
+                losses.push(change < 0 ? -change : 0);
+            }
+            const avgGain = calcRMA(gains, period);
+            const avgLoss = calcRMA(losses, period);
+            if (avgLoss === 0) return 100;
+            return 100 - (100 / (1 + avgGain / avgLoss));
+        }
+
+        function calcEMA(data, period) {
+            if (data.length < period) return data[data.length - 1] || 0;
+            const k = 2 / (period + 1);
+            let ema = data.slice(0, period).reduce((a, b) => a + b, 0) / period;
+            for (let i = period; i < data.length; i++) {
+                ema = data[i] * k + ema * (1 - k);
+            }
+            return ema;
+        }
+
+        function calcMACD(closes) {
+            if (closes.length < 35) return { macd: 0, signal: 0, hist: 0, prevHist: 0, histFlip: false };
+            const k12 = 2/13, k26 = 2/27, k9 = 2/10;
+            let ema12 = closes.slice(0, 12).reduce((a, b) => a + b, 0) / 12;
+            let ema26 = closes.slice(0, 26).reduce((a, b) => a + b, 0) / 26;
+            const macdLine = [];
+            for (let i = 12; i < closes.length; i++) {
+                ema12 = closes[i] * k12 + ema12 * (1 - k12);
+                if (i >= 26) {
+                    ema26 = closes[i] * k26 + ema26 * (1 - k26);
+                    macdLine.push(ema12 - ema26);
+                }
+            }
+            if (macdLine.length < 9) return { macd: 0, signal: 0, hist: 0, prevHist: 0, histFlip: false };
+            let signal = macdLine.slice(0, 9).reduce((a, b) => a + b, 0) / 9;
+            let prevHist = 0;
+            for (let i = 9; i < macdLine.length; i++) {
+                prevHist = macdLine[i - 1] - signal;
+                signal = macdLine[i] * k9 + signal * (1 - k9);
+            }
+            const macd = macdLine[macdLine.length - 1];
+            const hist = macd - signal;
+            return { macd, signal, hist, prevHist, histFlip: (hist > 0 && prevHist <= 0) || (hist < 0 && prevHist >= 0) };
+        }
+
+        function calcBB(closes, period = 20) {
+            if (closes.length < period) return { pctB: 50 };
+            const slice = closes.slice(-period);
+            const sma = slice.reduce((a, b) => a + b, 0) / period;
+            const std = Math.sqrt(slice.reduce((s, v) => s + Math.pow(v - sma, 2), 0) / period);
+            const upper = sma + std * 2, lower = sma - std * 2;
+            const pctB = upper !== lower ? ((closes[closes.length - 1] - lower) / (upper - lower)) * 100 : 50;
+            return { upper, middle: sma, lower, pctB };
+        }
+
+        function calcATR(highs, lows, closes, period = 14) {
+            if (highs.length < period + 1) return 0;
+            const tr = [];
+            for (let i = 1; i < highs.length; i++) {
+                tr.push(Math.max(highs[i] - lows[i], Math.abs(highs[i] - closes[i-1]), Math.abs(lows[i] - closes[i-1])));
+            }
+            return calcRMA(tr, period);
+        }
+
+        function calcADX(highs, lows, closes, period = 14) {
+            if (highs.length < period * 2) return { adx: 20, pdi: 0, mdi: 0, trending: false };
+            const plusDM = [], minusDM = [], tr = [];
+            for (let i = 1; i < highs.length; i++) {
+                const upMove = highs[i] - highs[i-1], downMove = lows[i-1] - lows[i];
+                plusDM.push(upMove > downMove && upMove > 0 ? upMove : 0);
+                minusDM.push(downMove > upMove && downMove > 0 ? downMove : 0);
+                tr.push(Math.max(highs[i] - lows[i], Math.abs(highs[i] - closes[i-1]), Math.abs(lows[i] - closes[i-1])));
+            }
+            const smoothedTR = calcRMA(tr, period);
+            const smoothedPlusDM = calcRMA(plusDM, period);
+            const smoothedMinusDM = calcRMA(minusDM, period);
+            const pdi = smoothedTR > 0 ? (smoothedPlusDM / smoothedTR) * 100 : 0;
+            const mdi = smoothedTR > 0 ? (smoothedMinusDM / smoothedTR) * 100 : 0;
+            const dx = (pdi + mdi) > 0 ? Math.abs(pdi - mdi) / (pdi + mdi) * 100 : 0;
+            // Simplified ADX from recent DX
+            const dxArr = [];
+            for (let i = period; i < tr.length; i++) {
+                const pdiT = calcRMA(plusDM.slice(0, i), period) / calcRMA(tr.slice(0, i), period) * 100;
+                const mdiT = calcRMA(minusDM.slice(0, i), period) / calcRMA(tr.slice(0, i), period) * 100;
+                dxArr.push((pdiT + mdiT) > 0 ? Math.abs(pdiT - mdiT) / (pdiT + mdiT) * 100 : 0);
+            }
+            const adx = dxArr.length >= period ? calcRMA(dxArr.slice(-period), period) : dx;
+            return { adx, pdi, mdi, trending: adx > 25, strongTrend: adx > 40, bullish: pdi > mdi };
+        }
+
+        function findSwings(highs, lows, lookback = 5) {
+            let lastSwingHigh = highs[highs.length - 1], lastSwingLow = lows[lows.length - 1];
+            for (let i = lookback; i < highs.length - lookback; i++) {
+                let isHigh = true, isLow = true;
+                for (let j = 1; j <= lookback; j++) {
+                    if (highs[i] <= highs[i-j] || highs[i] <= highs[i+j]) isHigh = false;
+                    if (lows[i] >= lows[i-j] || lows[i] >= lows[i+j]) isLow = false;
+                }
+                if (isHigh) lastSwingHigh = highs[i];
+                if (isLow) lastSwingLow = lows[i];
+            }
+            return { lastSwingHigh, lastSwingLow };
+        }
+
+        function calcAllIndicators(ohlcv) {
+            if (!ohlcv || ohlcv.length < 50) return null;
+            const c = ohlcv.map(x => x.close), h = ohlcv.map(x => x.high), l = ohlcv.map(x => x.low), v = ohlcv.map(x => x.volume);
+            const rsi = calcRSI(c), prevRsi = calcRSI(c.slice(0, -1));
+            const macdData = calcMACD(c);
+            const ema9 = calcEMA(c, 9), ema21 = calcEMA(c, 21);
+            const prevEma9 = calcEMA(c.slice(0, -1), 9), prevEma21 = calcEMA(c.slice(0, -1), 21);
+            const bb = calcBB(c), atr = calcATR(h, l, c), adxData = calcADX(h, l, c);
+            const swings = findSwings(h, l);
+            const avgVol = v.slice(-20).reduce((a, b) => a + b, 0) / 20;
+            const price = c[c.length - 1];
+            
+            return {
+                rsi, prevRsi, 
+                macd: macdData.macd, signal: macdData.signal, hist: macdData.hist, prevHist: macdData.prevHist,
+                ema9, ema21, emaCross: ema9 > ema21 ? 'bull' : 'bear',
+                bb, atr, atrPct: (atr / price) * 100,
+                adx: adxData.adx, pdi: adxData.pdi, mdi: adxData.mdi, 
+                trending: adxData.trending, strongTrend: adxData.strongTrend, adxBullish: adxData.bullish,
+                volRatio: v[v.length - 1] / avgVol, price, swings,
+                triggers: {
+                    emaCrossUp: prevEma9 <= prevEma21 && ema9 > ema21,
+                    emaCrossDown: prevEma9 >= prevEma21 && ema9 < ema21,
+                    rsiReclaim30: prevRsi < 30 && rsi >= 30,
+                    rsiReclaim50: prevRsi < 50 && rsi >= 50,
+                    rsiLost70: prevRsi > 70 && rsi <= 70,
+                    macdFlipBull: macdData.hist > 0 && macdData.prevHist <= 0,
+                    macdFlipBear: macdData.hist < 0 && macdData.prevHist >= 0,
+                    breakoutUp: price > swings.lastSwingHigh && c[c.length-2] <= swings.lastSwingHigh,
+                    breakoutDown: price < swings.lastSwingLow && c[c.length-2] >= swings.lastSwingLow
+                }
+            };
+        }
+
+        // ===== DATA FETCHING (Binance Single Source) =====
+        async function fetchTickers() {
+            try {
+                const r = await fetch('https://api.binance.com/api/v3/ticker/24hr');
+                if (!r.ok) throw new Error('Ticker fetch failed');
+                const data = await r.json();
+                
+                // Filter USDT pairs with good volume
+                const usdtPairs = data.filter(t => 
+                    t.symbol.endsWith('USDT') && 
+                    !t.symbol.includes('UP') && !t.symbol.includes('DOWN') &&
+                    !t.symbol.includes('BULL') && !t.symbol.includes('BEAR') &&
+                    parseFloat(t.quoteVolume) > CONFIG.MIN_VOLUME
+                );
+                
+                // Sort by volume and take top N
+                usdtPairs.sort((a, b) => parseFloat(b.quoteVolume) - parseFloat(a.quoteVolume));
+                state.universe = usdtPairs.slice(0, CONFIG.TOP_UNIVERSE).map(t => t.symbol.replace('USDT', ''));
+                
+                // Store ticker data
+                usdtPairs.forEach(t => {
+                    const sym = t.symbol.replace('USDT', '');
+                    state.tickers[sym] = {
+                        price: parseFloat(t.lastPrice),
+                        high: parseFloat(t.highPrice),
+                        low: parseFloat(t.lowPrice),
+                        volume: parseFloat(t.quoteVolume),
+                        change1h: 0, // Will be calculated from klines
+                        change24h: parseFloat(t.priceChangePercent),
+                        trades: parseInt(t.count)
+                    };
+                });
+                
+                updateMarketStats();
+                return true;
+            } catch (e) {
+                console.error('Ticker error:', e);
+                return false;
+            }
+        }
+
+        async function fetchOHLCV(symbol, tf, retries = 2) {
+            try {
+                const r = await fetch(`https://api.binance.com/api/v3/klines?symbol=${symbol}USDT&interval=${tf}&limit=150`);
+                if (r.status === 429 && retries > 0) {
+                    await new Promise(r => setTimeout(r, 1000));
+                    return fetchOHLCV(symbol, tf, retries - 1);
+                }
+                if (!r.ok) return null;
+                return (await r.json()).map(k => ({ 
+                    time: k[0], open: +k[1], high: +k[2], low: +k[3], close: +k[4], volume: +k[5] 
+                }));
+            } catch (e) { return null; }
+        }
+
+        async function fetchAllKlines() {
+            const now = Date.now();
+            if (now - state.lastKlinesFetch < CONFIG.REFRESH_KLINES / 2) return;
+            state.lastKlinesFetch = now;
+            
+            setStatus('loading', 'OHLCV...');
+            const toAnalyze = state.universe.slice(0, CONFIG.TOP_ANALYZE);
+            
+            for (const sym of toAnalyze) {
+                if (!state.ohlcv[sym]) state.ohlcv[sym] = {};
+                
+                // Fetch all TFs for this symbol
+                const promises = TFS.map(tf => 
+                    fetchOHLCV(sym, tf).then(d => {
+                        if (d) {
+                            state.ohlcv[sym][tf] = d;
+                            // Calculate 1h change from klines
+                            if (tf === '1h' && d.length > 1) {
+                                const change1h = ((d[d.length-1].close - d[d.length-2].close) / d[d.length-2].close) * 100;
+                                if (state.tickers[sym]) state.tickers[sym].change1h = change1h;
+                            }
+                        }
+                    })
+                );
+                await Promise.allSettled(promises);
+                await new Promise(r => setTimeout(r, 50)); // Small delay between symbols
+            }
+        }
+
+        function calcAllIndicatorsForAll() {
+            for (const sym of state.universe) {
+                if (!state.indicators[sym]) state.indicators[sym] = {};
+                for (const tf of TFS) {
+                    const ohlcv = state.ohlcv[sym]?.[tf];
+                    if (ohlcv) {
+                        state.indicators[sym][tf] = calcAllIndicators(ohlcv);
+                    }
+                }
+            }
+        }
+
+        // ===== ANALYSIS =====
+        function analyzeTF(sym, tf) {
+            const ind = state.indicators[sym]?.[tf];
+            if (!ind) return { sig: 'neut', score: 0, factors: [] };
+            
+            let score = 0;
+            const factors = [];
+            
+            // RSI
+            if (ind.rsi < 30) { score += 25; factors.push({ t: 'pos', x: `RSI ${ind.rsi.toFixed(0)} survendu` }); }
+            else if (ind.rsi < 40) { score += 15; factors.push({ t: 'pos', x: `RSI ${ind.rsi.toFixed(0)} bas` }); }
+            else if (ind.rsi > 70) { score -= 25; factors.push({ t: 'neg', x: `RSI ${ind.rsi.toFixed(0)} suracheté` }); }
+            else if (ind.rsi > 60) { score -= 10; factors.push({ t: 'neg', x: `RSI ${ind.rsi.toFixed(0)} élevé` }); }
+            
+            // MACD
+            if (ind.hist > 0) { score += 15; if (ind.triggers.macdFlipBull) score += 10; }
+            else { score -= 15; if (ind.triggers.macdFlipBear) score -= 10; }
+            
+            // EMA
+            if (ind.emaCross === 'bull') { score += 12; if (ind.triggers.emaCrossUp) score += 8; }
+            else { score -= 12; if (ind.triggers.emaCrossDown) score -= 8; }
+            
+            // BB
+            if (ind.bb.pctB < 20) score += 15;
+            else if (ind.bb.pctB > 80) score -= 15;
+            
+            // ADX regime filter
+            if (ind.trending) {
+                if (ind.adxBullish) score += 10;
+                else score -= 10;
+                if (ind.strongTrend) score = Math.round(score * 1.15);
+            } else {
+                score = Math.round(score * 0.7); // Penalize range
+            }
+            
+            // Volume
+            if (ind.volRatio > 1.5 && score !== 0) score += (score > 0 ? 8 : -8);
+            
+            let sig = 'neut';
+            if (score >= 25) sig = 'strong_buy';
+            else if (score >= 10) sig = 'buy';
+            else if (score >= 3) sig = 'weak_buy';
+            else if (score <= -25) sig = 'strong_sell';
+            else if (score <= -10) sig = 'sell';
+            else if (score <= -3) sig = 'weak_sell';
+            
+            return { sig, score, factors, ind };
+        }
+
+        function runMTFAnalysis(sym) {
+            const ticker = state.tickers[sym];
+            if (!ticker) return null;
+            
+            const a = {};
+            TFS.forEach(tf => { a[tf] = analyzeTF(sym, tf); });
+            
+            // Top-down bias
+            const bias1D = a['1d']?.sig || 'neut';
+            const bias4H = a['4h']?.sig || 'neut';
+            const trigger1H = a['1h']?.sig || 'neut';
+            
+            const htfBullish = (bias1D.includes('buy') || bias1D === 'neut') && bias4H.includes('buy');
+            const htfBearish = (bias1D.includes('sell') || bias1D === 'neut') && bias4H.includes('sell');
+            const htfConflict = (bias1D.includes('buy') && bias4H.includes('sell')) || (bias1D.includes('sell') && bias4H.includes('buy'));
+            
+            // Weighted score
+            const weights = { '5m': 0.05, '15m': 0.10, '1h': 0.25, '4h': 0.30, '1d': 0.30 };
+            let ts = 0;
+            TFS.forEach(tf => { ts += (a[tf]?.score || 0) * weights[tf]; });
+            
+            // Confluence bonus
+            const sigs = TFS.map(tf => a[tf]?.sig);
+            const bullCount = sigs.filter(s => s?.includes('buy')).length;
+            const bearCount = sigs.filter(s => s?.includes('sell')).length;
+            
+            if (htfBullish && trigger1H.includes('buy')) ts += 15;
+            else if (htfBearish && trigger1H.includes('sell')) ts -= 15;
+            if (htfConflict) ts *= 0.5;
+            
+            // Anti-chop: if 1H neutral but LTF agitated, reduce
+            if (trigger1H === 'neut' && (a['5m']?.sig !== 'neut' || a['15m']?.sig !== 'neut')) {
+                ts *= 0.6;
+            }
+            
+            // Decision
+            let action = 'HOLD', str = 'NEUTRE';
+            if (ts >= 25) { action = 'BUY'; str = 'FORT'; }
+            else if (ts >= 12) { action = 'BUY'; str = 'MODÉRÉ'; }
+            else if (ts >= 5 && bullCount >= 2) { action = 'BUY'; str = 'FAIBLE'; }
+            else if (ts <= -25) { action = 'SELL'; str = 'FORT'; }
+            else if (ts <= -12) { action = 'SELL'; str = 'MODÉRÉ'; }
+            else if (ts <= -5 && bearCount >= 2) { action = 'SELL'; str = 'FAIBLE'; }
+            
+            // Quality score (separate from direction)
+            const ind1h = state.indicators[sym]?.['1h'] || {};
+            let quality = 50;
+            if (ind1h.trending) quality += 15;
+            if (ind1h.volRatio > 1.2) quality += 10;
+            if (!htfConflict) quality += 15;
+            if (ticker.volume > 50000000) quality += 10; // High liquidity bonus
+            
+            // Confidence from quality, not just score
+            const conf = Math.min(95, quality + Math.abs(ts) * 0.5);
+            
+            // Entry timing
+            const ind5m = state.indicators[sym]?.['5m'] || {};
+            const ind15m = state.indicators[sym]?.['15m'] || {};
+            let entryTiming = 'ACCEPTABLE', entryNote = '';
+            
+            if (action === 'BUY') {
+                if (ind1h.strongTrend && ind1h.adxBullish) {
+                    // Strong trend - accept higher RSI
+                    if (ind5m.rsi < 55 && ind15m.emaCross === 'bull') {
+                        entryTiming = 'OPTIMAL'; entryNote = 'Trend fort + pullback LTF';
+                    } else if (ind5m.rsi < 65) {
+                        entryTiming = 'BON'; entryNote = 'Trend continuation';
+                    } else {
+                        entryTiming = 'ACCEPTABLE'; entryNote = 'Trend fort mais extended';
+                    }
+                } else {
+                    if (ind5m.rsi < 40 && ind15m.rsi < 45) {
+                        entryTiming = 'OPTIMAL'; entryNote = 'Pullback sur support';
+                    } else if (ind5m.rsi < 50 && ind15m.emaCross === 'bull') {
+                        entryTiming = 'BON'; entryNote = 'EMA alignées';
+                    } else if (ind5m.rsi > 65) {
+                        entryTiming = 'TARDIF'; entryNote = 'RSI élevé, attendre pullback';
+                    } else if (ind5m.emaCross === 'bear' && ind15m.emaCross === 'bear') {
+                        entryTiming = 'PRÉMATURÉ'; entryNote = 'LTF pas confirmé';
+                    }
+                }
+            } else if (action === 'SELL') {
+                if (ind5m.rsi > 60 && ind15m.rsi > 55) {
+                    entryTiming = 'OPTIMAL'; entryNote = 'Rebond sur résistance';
+                } else if (ind5m.rsi < 35) {
+                    entryTiming = 'TARDIF'; entryNote = 'Déjà survendu';
+                }
+            }
+            
+            // Levels with structure
+            const atr = ind1h.atr || ticker.price * 0.02;
+            const swings = ind1h.swings || { lastSwingHigh: ticker.price * 1.05, lastSwingLow: ticker.price * 0.95 };
+            const price = ticker.price;
+            
+            const isSell = action === 'SELL';
+            const sl = isSell ? Math.max(swings.lastSwingHigh, price) + atr * 0.5 : Math.min(swings.lastSwingLow, price) - atr * 0.5;
+            const slPct = Math.abs((sl - price) / price * 100);
+            const tp1 = isSell ? Math.min(swings.lastSwingLow, price - atr * 1.5) : Math.max(swings.lastSwingHigh, price + atr * 1.5);
+            const tp2 = isSell ? price - atr * 2.5 : price + atr * 2.5;
+            
+            // R:R calculation
+            const risk = Math.abs(price - sl);
+            const reward1 = Math.abs(tp1 - price);
+            const reward2 = Math.abs(tp2 - price);
+            const rr1 = risk > 0 ? reward1 / risk : 0;
+            const rr2 = risk > 0 ? reward2 / risk : 0;
+            
+            // Trade quality badge
+            let tradeBadge = 'RISK';
+            if (rr1 >= CONFIG.MIN_RR_TP1 && rr2 >= CONFIG.MIN_RR_TP2 && !htfConflict && quality >= 60) {
+                tradeBadge = 'OK';
+            } else if (rr1 >= 0.8 || quality >= 50) {
+                tradeBadge = 'WATCH';
+            }
+            
+            // Exit rules
+            const exitRules = [];
+            if (action === 'BUY') {
+                if (ind1h.rsi > 75 && ind1h.bb?.pctB > 90) {
+                    exitRules.push({ type: '⚠️', cond: 'RSI suracheté + haut BB', act: 'SORTIR', urgent: true });
+                }
+                if (ind1h.triggers?.macdFlipBear) {
+                    exitRules.push({ type: '⚠️', cond: 'MACD flip bearish', act: 'Sortie 50%', urgent: true });
+                }
+                exitRules.push({ type: 'TP1', cond: `Prix > $${fmt(tp1)}`, act: 'Sortie 50%' });
+                exitRules.push({ type: 'TP2', cond: `Prix > $${fmt(tp2)}`, act: 'Sortie 100%' });
+                exitRules.push({ type: 'SL', cond: `Prix < $${fmt(sl)}`, act: 'Stop Loss' });
+            } else if (action === 'SELL') {
+                if (ind1h.rsi < 25 && ind1h.bb?.pctB < 10) {
+                    exitRules.push({ type: '⚠️', cond: 'RSI survendu + bas BB', act: 'RACHETER', urgent: true });
+                }
+                exitRules.push({ type: 'TP1', cond: `Prix < $${fmt(tp1)}`, act: 'Rachat 50%' });
+                exitRules.push({ type: 'TP2', cond: `Prix < $${fmt(tp2)}`, act: 'Rachat 100%' });
+            }
+            
+            // Build reason string
+            let reason = '';
+            if (htfBullish) reason += '4H/1D bull';
+            else if (htfBearish) reason += '4H/1D bear';
+            if (ind1h.triggers?.macdFlipBull) reason += ' + MACD flip↑';
+            if (ind1h.triggers?.emaCrossUp) reason += ' + EMA cross↑';
+            if (ind1h.triggers?.breakoutUp) reason += ' + Breakout↑';
+            if (!reason) reason = `Score ${ts.toFixed(0)}`;
+            
+            return {
+                sym, action, str, conf, ts, quality,
+                bullCount, bearCount, htfBullish, htfBearish, htfConflict,
+                entryTiming, entryNote,
+                levels: { entry: price, sl, slPct, tp1, tp2 },
+                rr: { rr1, rr2 },
+                tradeBadge,
+                exitRules,
+                reason,
+                a
+            };
+        }
+
+        function runAllAnalysis() {
+            for (const sym of state.universe.slice(0, CONFIG.TOP_ANALYZE)) {
+                state.analysis[sym] = runMTFAnalysis(sym);
+            }
+            // Also run scalping analysis
+            runScalpingAnalysis();
+        }
+
+        // ===== SCALPING ANALYSIS (5m/15m focused) =====
+        function runScalpingAnalysis() {
+            state.scalping = {};
+            
+            for (const sym of state.universe.slice(0, 20)) {
+                const ticker = state.tickers[sym];
+                const ind5m = state.indicators[sym]?.['5m'];
+                const ind15m = state.indicators[sym]?.['15m'];
+                const ind1h = state.indicators[sym]?.['1h'];
+                
+                if (!ticker || !ind5m || !ind15m) continue;
+                
+                let signal = null;
+                let type = null;
+                let reason = '';
+                let confidence = 0;
+                
+                // Scalp LONG conditions
+                if (ind5m.rsi < 35 && ind5m.hist > ind5m.prevHist && ind15m.emaCross === 'bull') {
+                    signal = 'LONG';
+                    type = 'scalp';
+                    reason = 'RSI survendu 5m + MACD remonte + EMA15m bull';
+                    confidence = 70;
+                } else if (ind5m.triggers?.emaCrossUp && ind5m.rsi < 55 && ind15m.hist > 0) {
+                    signal = 'LONG';
+                    type = 'scalp';
+                    reason = 'EMA cross UP 5m + MACD 15m positif';
+                    confidence = 65;
+                } else if (ind5m.bb?.pctB < 10 && ind5m.rsi < 30 && ind1h?.trending) {
+                    signal = 'LONG';
+                    type = 'scalp';
+                    reason = 'Bas de BB + RSI extrême + Trend 1h';
+                    confidence = 75;
+                }
+                
+                // Scalp SHORT conditions
+                if (ind5m.rsi > 65 && ind5m.hist < ind5m.prevHist && ind15m.emaCross === 'bear') {
+                    signal = 'SHORT';
+                    type = 'scalp';
+                    reason = 'RSI suracheté 5m + MACD descend + EMA15m bear';
+                    confidence = 70;
+                } else if (ind5m.triggers?.emaCrossDown && ind5m.rsi > 45 && ind15m.hist < 0) {
+                    signal = 'SHORT';
+                    type = 'scalp';
+                    reason = 'EMA cross DOWN 5m + MACD 15m négatif';
+                    confidence = 65;
+                } else if (ind5m.bb?.pctB > 90 && ind5m.rsi > 70 && ind1h?.trending) {
+                    signal = 'SHORT';
+                    type = 'scalp';
+                    reason = 'Haut de BB + RSI extrême + Trend 1h';
+                    confidence = 75;
+                }
+                
+                if (signal) {
+                    const atr = ind5m.atr || ticker.price * 0.005;
+                    const price = ticker.price;
+                    const isLong = signal === 'LONG';
+                    
+                    state.scalping[sym] = {
+                        signal,
+                        type,
+                        reason,
+                        confidence,
+                        leverage: confidence >= 70 ? '5-10x' : '3-5x',
+                        entry: price,
+                        sl: isLong ? price - atr * 1.2 : price + atr * 1.2,
+                        tp1: isLong ? price + atr * 1.5 : price - atr * 1.5,
+                        tp2: isLong ? price + atr * 2.5 : price - atr * 2.5,
+                        duration: '5-15 min',
+                        rsi5m: ind5m.rsi,
+                        macd5m: ind5m.hist > 0 ? 'bull' : 'bear'
+                    };
+                }
+            }
+        }
+
+        // ===== MODE SWITCH =====
+        function setMode(mode) {
+            state.mode = mode;
+            document.querySelectorAll('.mode-tab').forEach(t => t.classList.remove('active'));
+            document.querySelector(`.mode-tab.${mode}`).classList.add('active');
+            
+            if (mode === 'spot') {
+                document.getElementById('spot-section').style.display = 'block';
+                document.getElementById('futures-section').style.display = 'none';
+            } else {
+                document.getElementById('spot-section').style.display = 'none';
+                document.getElementById('futures-section').style.display = 'block';
+                renderFuturesSection();
+            }
+        }
+
+        // ===== BEGINNER ANALYSIS MODAL =====
+        function openBeginnerAnalysis(sym) {
+            const a = state.analysis[sym];
+            const t = state.tickers[sym];
+            const ind = state.indicators[sym]?.['1h'];
+            const scalp = state.scalping[sym];
+            
+            if (!a || !t) return;
+            
+            const modal = document.getElementById('analysis-modal');
+            const isBuy = a.action === 'BUY';
+            const isSell = a.action === 'SELL';
+            
+            document.getElementById('modal-icon').textContent = isBuy ? '🟢' : isSell ? '🔴' : '⏸️';
+            document.getElementById('modal-title').textContent = `${sym}/USDT - Analyse Complète`;
+            
+            // Build beginner-friendly analysis
+            let html = '';
+            
+            // 1. What's happening (simple)
+            html += `<div class="beginner-section">
+                <div class="beginner-title"><span class="icon">🔍</span> Ce qui se passe en ce moment</div>
+                <div class="beginner-text">
+                    <strong>${sym}</strong> est actuellement à <strong>$${fmt(t.price)}</strong>
+                    ${t.change24h >= 0 ? 
+                        `et a <span class="green">gagné ${t.change24h.toFixed(1)}%</span> ces dernières 24h.` : 
+                        `et a <span class="red">perdu ${Math.abs(t.change24h).toFixed(1)}%</span> ces dernières 24h.`
+                    }<br><br>
+                    ${ind?.trending ? 
+                        `Le marché est en <strong>tendance ${ind.adxBullish ? 'haussière' : 'baissière'}</strong> (ADX: ${ind.adx?.toFixed(0)}). C'est le bon moment pour suivre le mouvement.` :
+                        `Le marché est en <strong>range</strong> (consolidation). Les prix bougent de haut en bas sans direction claire. Soyez prudent.`
+                    }
+                </div>
+            </div>`;
+            
+            // 2. Signal explanation
+            html += `<div class="beginner-section">
+                <div class="beginner-title"><span class="icon">📊</span> Le signal en termes simples</div>
+                <div class="beginner-text">
+                    ${isBuy ? `
+                        <span class="green"><strong>SIGNAL D'ACHAT ${a.str}</strong></span><br><br>
+                        <strong>Pourquoi acheter ?</strong><br>
+                        • Le RSI est à ${ind?.rsi?.toFixed(0)} ${ind?.rsi < 40 ? '(zone de survente = les vendeurs sont épuisés)' : '(momentum OK)'}<br>
+                        • ${ind?.emaCross === 'bull' ? 'Les moyennes mobiles pointent vers le haut ↑' : 'Les moyennes mobiles sont encore hésitantes'}<br>
+                        • ${ind?.hist > 0 ? 'Le MACD est positif (force acheteuse présente)' : 'Le MACD est négatif mais pourrait se retourner'}<br>
+                        • ${a.bullCount}/5 timeframes sont haussiers<br><br>
+                        <strong>En gros :</strong> ${a.reason || 'Les indicateurs suggèrent une hausse probable.'}
+                    ` : isSell ? `
+                        <span class="red"><strong>SIGNAL DE VENTE ${a.str}</strong></span><br><br>
+                        <strong>Pourquoi vendre ?</strong><br>
+                        • Le RSI est à ${ind?.rsi?.toFixed(0)} ${ind?.rsi > 60 ? '(zone de surachat = les acheteurs sont épuisés)' : '(momentum faible)'}<br>
+                        • ${ind?.emaCross === 'bear' ? 'Les moyennes mobiles pointent vers le bas ↓' : 'Les moyennes mobiles hésitent'}<br>
+                        • ${ind?.hist < 0 ? 'Le MACD est négatif (pression vendeuse)' : 'Le MACD faiblit'}<br>
+                        • ${a.bearCount}/5 timeframes sont baissiers<br><br>
+                        <strong>En gros :</strong> ${a.reason || 'Les indicateurs suggèrent une baisse probable.'}
+                    ` : `
+                        <span class="yellow"><strong>PAS DE SIGNAL CLAIR</strong></span><br><br>
+                        Le marché hésite. Les indicateurs ne sont pas alignés. <strong>Mieux vaut attendre</strong> qu'un signal clair apparaisse.<br><br>
+                        <strong>Conseil :</strong> La patience est une qualité essentielle en trading. Ne pas trader est parfois la meilleure décision.
+                    `}
+                </div>
+            </div>`;
+            
+            // 3. Entry timing
+            if (a.action !== 'HOLD') {
+                html += `<div class="beginner-section">
+                    <div class="beginner-title"><span class="icon">⏱️</span> C'est le bon moment pour entrer ?</div>
+                    <div class="beginner-text">
+                        <strong>Timing d'entrée : ${a.entryTiming}</strong><br><br>
+                        ${a.entryTiming === 'OPTIMAL' ? `
+                            <span class="green">✅ OUI, c'est un excellent moment !</span><br>
+                            ${a.entryNote}. Le prix a fait un repli (pullback) et les indicateurs courts termes sont prêts pour un rebond.
+                        ` : a.entryTiming === 'BON' ? `
+                            <span class="green">👍 Oui, le timing est correct</span><br>
+                            ${a.entryNote}. Vous pouvez entrer maintenant avec un stop-loss approprié.
+                        ` : a.entryTiming === 'TARDIF' ? `
+                            <span class="yellow">⚠️ Vous arrivez un peu tard</span><br>
+                            ${a.entryNote}. Le mouvement a déjà bien commencé. Vous pouvez attendre un repli ou entrer avec une position réduite.
+                        ` : a.entryTiming === 'PRÉMATURÉ' ? `
+                            <span class="yellow">⏳ C'est un peu tôt</span><br>
+                            ${a.entryNote}. Le signal n'est pas encore confirmé sur les petits timeframes. Attendez une confirmation.
+                        ` : `
+                            <span class="yellow">🤷 Timing neutre</span><br>
+                            Ni optimal ni mauvais. Vous pouvez entrer mais restez vigilant.
+                        `}
+                    </div>
+                </div>`;
+            }
+            
+            // 4. Risk management
+            if (a.action !== 'HOLD') {
+                const riskLevel = a.levels?.slPct > 5 ? 'high' : a.levels?.slPct > 3 ? 'medium' : 'low';
+                html += `<div class="beginner-section">
+                    <div class="beginner-title"><span class="icon">🛡️</span> Gestion du risque</div>
+                    <div class="beginner-text">
+                        <strong>Si vous décidez de trader :</strong><br><br>
+                        
+                        <strong>📍 Prix d'entrée :</strong> $${fmt(a.levels?.entry)}<br>
+                        <strong>🛑 Stop-Loss :</strong> $${fmt(a.levels?.sl)} <span class="red">(-${a.levels?.slPct?.toFixed(1)}%)</span><br>
+                        <em>→ C'est le prix où vous coupez vos pertes. OBLIGATOIRE.</em><br><br>
+                        
+                        <strong>🎯 Take-Profit 1 :</strong> $${fmt(a.levels?.tp1)} <span class="green">(R:R ${a.rr?.rr1?.toFixed(1)})</span><br>
+                        <em>→ Prenez 50% de vos profits ici</em><br><br>
+                        
+                        <strong>🎯 Take-Profit 2 :</strong> $${fmt(a.levels?.tp2)} <span class="green">(R:R ${a.rr?.rr2?.toFixed(1)})</span><br>
+                        <em>→ Prenez le reste ici, ou laissez courir avec un trailing stop</em><br><br>
+                        
+                        <div class="risk-meter">
+                            <span class="risk-label">Risque:</span>
+                            <div class="risk-bar"><div class="risk-fill ${riskLevel}"></div></div>
+                            <span class="risk-label">${riskLevel === 'low' ? 'Faible' : riskLevel === 'medium' ? 'Moyen' : 'Élevé'}</span>
+                        </div>
+                    </div>
+                </div>`;
+            }
+            
+            // 5. Checklist before trading
+            if (a.action !== 'HOLD') {
+                html += `<div class="beginner-section">
+                    <div class="beginner-title"><span class="icon">✅</span> Checklist avant de trader</div>
+                    <div class="checklist">
+                        <div class="check-item">
+                            <span class="check-icon">${a.rr?.rr1 >= 1 ? '✅' : '❌'}</span>
+                            <span class="check-text">R:R minimum 1:1 sur TP1 ${a.rr?.rr1 >= 1 ? '(OK)' : '(NON - risque trop élevé)'}</span>
+                        </div>
+                        <div class="check-item">
+                            <span class="check-icon">${!a.htfConflict ? '✅' : '⚠️'}</span>
+                            <span class="check-text">Pas de conflit HTF ${!a.htfConflict ? '(OK)' : '(Attention - 1D et 4H opposés)'}</span>
+                        </div>
+                        <div class="check-item">
+                            <span class="check-icon">${a.quality >= 60 ? '✅' : '⚠️'}</span>
+                            <span class="check-text">Qualité du signal ≥60 (${a.quality?.toFixed(0) || '--'})</span>
+                        </div>
+                        <div class="check-item">
+                            <span class="check-icon">${t.volume > 20000000 ? '✅' : '⚠️'}</span>
+                            <span class="check-text">Volume suffisant ($${fmtL(t.volume)})</span>
+                        </div>
+                        <div class="check-item">
+                            <span class="check-icon">${a.entryTiming !== 'TARDIF' ? '✅' : '⚠️'}</span>
+                            <span class="check-text">Timing d'entrée ${a.entryTiming !== 'TARDIF' ? 'OK' : 'tardif'}</span>
+                        </div>
+                    </div>
+                </div>`;
+            }
+            
+            // 6. Final verdict
+            const verdictClass = a.tradeBadge === 'OK' ? 'buy' : a.tradeBadge === 'WATCH' ? 'hold' : 'sell';
+            html += `<div class="verdict-box ${a.action === 'HOLD' ? 'hold' : verdictClass}">
+                <div class="verdict-title">
+                    ${a.tradeBadge === 'OK' ? '✅ TRADE RECOMMANDÉ' : 
+                      a.tradeBadge === 'WATCH' ? '👀 À SURVEILLER' : 
+                      a.action === 'HOLD' ? '⏸️ ATTENDRE' : '⚠️ RISQUÉ'}
+                </div>
+                <div class="verdict-text">
+                    ${a.tradeBadge === 'OK' ? `
+                        Ce trade remplit tous les critères de qualité. Vous pouvez entrer avec confiance en respectant STRICTEMENT votre stop-loss.
+                    ` : a.tradeBadge === 'WATCH' ? `
+                        Le signal est présent mais certains critères ne sont pas optimaux. Vous pouvez trader avec une position RÉDUITE ou attendre une meilleure configuration.
+                    ` : a.action === 'HOLD' ? `
+                        Pas de signal clair pour le moment. Restez patient et attendez une meilleure opportunité. Le marché offrira toujours de nouvelles chances.
+                    ` : `
+                        Ce trade présente des risques importants. Le R:R n'est pas favorable ou les conditions ne sont pas idéales. Évitez ou réduisez fortement votre position.
+                    `}
+                </div>
+            </div>`;
+            
+            // Action buttons
+            html += `<div class="action-buttons">
+                <button class="action-btn secondary" onclick="closeModal()">Fermer</button>
+                ${a.action !== 'HOLD' ? `<button class="action-btn ${isBuy ? 'primary' : 'danger'}" onclick="closeModal(); selectCoin('${sym}')">${isBuy ? '👀 Voir le graphique' : '📉 Voir le graphique'}</button>` : ''}
+            </div>`;
+            
+            document.getElementById('modal-body').innerHTML = html;
+            modal.classList.add('show');
+        }
+
+        function closeModal() {
+            document.getElementById('analysis-modal').classList.remove('show');
+        }
+
+        // ===== RENDER FUTURES SECTION =====
+        function renderFuturesSection() {
+            // Top 5 LONG
+            const longs = Object.entries(state.analysis)
+                .filter(([_, a]) => a?.action === 'BUY' && a.conf >= 55)
+                .sort((a, b) => b[1].conf - a[1].conf)
+                .slice(0, 5);
+            
+            document.getElementById('top-long-list').innerHTML = longs.length === 0 ?
+                '<div style="padding:1rem;text-align:center;color:var(--text-muted);font-size:.7rem">Aucun signal LONG</div>' :
+                longs.map(([sym, a], i) => {
+                    const rankClass = i === 0 ? 'gold' : i === 1 ? 'silver' : i === 2 ? 'bronze' : 'normal';
+                    const leverage = a.str === 'FORT' ? '10-20x' : a.str === 'MODÉRÉ' ? '5-10x' : '3-5x';
+                    return `<div class="top-item" onclick="openBeginnerAnalysis('${sym}')">
+                        <div class="top-rank ${rankClass}">${i + 1}</div>
+                        <div class="top-info"><span class="top-symbol">${sym}</span><span class="top-conf positive">${a.conf.toFixed(0)}%</span></div>
+                        <span class="futures-leverage">${leverage}</span>
+                        <span class="top-badge ${a.tradeBadge === 'OK' ? 'ok' : 'watch'}">${a.tradeBadge === 'OK' ? '✅' : '👀'}</span>
+                    </div>`;
+                }).join('');
+            
+            // Top 5 SHORT
+            const shorts = Object.entries(state.analysis)
+                .filter(([_, a]) => a?.action === 'SELL' && a.conf >= 55)
+                .sort((a, b) => b[1].conf - a[1].conf)
+                .slice(0, 5);
+            
+            document.getElementById('top-short-list').innerHTML = shorts.length === 0 ?
+                '<div style="padding:1rem;text-align:center;color:var(--text-muted);font-size:.7rem">Aucun signal SHORT</div>' :
+                shorts.map(([sym, a], i) => {
+                    const rankClass = i === 0 ? 'gold' : i === 1 ? 'silver' : i === 2 ? 'bronze' : 'normal';
+                    const leverage = a.str === 'FORT' ? '10-20x' : a.str === 'MODÉRÉ' ? '5-10x' : '3-5x';
+                    return `<div class="top-item" onclick="openBeginnerAnalysis('${sym}')">
+                        <div class="top-rank ${rankClass}">${i + 1}</div>
+                        <div class="top-info"><span class="top-symbol">${sym}</span><span class="top-conf negative">${a.conf.toFixed(0)}%</span></div>
+                        <span class="futures-leverage">${leverage}</span>
+                        <span class="top-badge ${a.tradeBadge === 'OK' ? 'ok' : 'watch'}">${a.tradeBadge === 'OK' ? '✅' : '👀'}</span>
+                    </div>`;
+                }).join('');
+            
+            // Scalping grid
+            const scalps = Object.entries(state.scalping)
+                .sort((a, b) => b[1].confidence - a[1].confidence)
+                .slice(0, 8);
+            
+            document.getElementById('scalping-grid').innerHTML = scalps.length === 0 ?
+                '<div style="grid-column:1/-1;padding:1rem;text-align:center;color:var(--text-muted);font-size:.7rem">Pas d\'opportunité scalping détectée</div>' :
+                scalps.map(([sym, s]) => {
+                    const isLong = s.signal === 'LONG';
+                    return `<div class="futures-card ${isLong ? 'long' : 'short'}" onclick="openBeginnerAnalysis('${sym}')">
+                        <div class="futures-header">
+                            <span class="futures-symbol">${sym}</span>
+                            <span class="futures-type ${isLong ? 'long' : 'short'}">${s.signal}</span>
+                        </div>
+                        <div class="futures-row">
+                            <span class="futures-label">Confiance</span>
+                            <span class="${isLong ? 'positive' : 'negative'}">${s.confidence}%</span>
+                        </div>
+                        <div class="futures-row">
+                            <span class="futures-label">Levier suggéré</span>
+                            <span class="futures-leverage">${s.leverage}</span>
+                        </div>
+                        <div class="futures-row">
+                            <span class="futures-label">Durée</span>
+                            <span>${s.duration}</span>
+                        </div>
+                        <div class="futures-row">
+                            <span class="futures-label">RSI 5m</span>
+                            <span class="${s.rsi5m < 40 ? 'positive' : s.rsi5m > 60 ? 'negative' : ''}">${s.rsi5m?.toFixed(0)}</span>
+                        </div>
+                        <div style="margin-top:.4rem;padding-top:.4rem;border-top:1px solid var(--border);font-size:.55rem;color:var(--text-muted)">
+                            ${s.reason}
+                        </div>
+                    </div>`;
+                }).join('');
+        }
+
+        // ===== UI UPDATES =====
+        function setStatus(type, text) {
+            document.getElementById('status-dot').className = 'status-dot ' + type;
+            document.getElementById('status-text').textContent = text;
+        }
+
+        function updateMarketStats() {
+            document.getElementById('universe-count').textContent = state.universe.length + ' coins';
+            const signals = Object.values(state.analysis).filter(a => a?.action !== 'HOLD').length;
+            document.getElementById('signals-count').textContent = signals;
+            
+            const btc = state.tickers['BTC'];
+            if (btc) {
+                document.getElementById('btc-price').textContent = '$' + fmt(btc.price);
+                const chgEl = document.getElementById('btc-change');
+                chgEl.textContent = (btc.change24h >= 0 ? '+' : '') + btc.change24h.toFixed(1) + '%';
+                chgEl.className = 'market-stat-value ' + (btc.change24h >= 0 ? 'positive' : 'negative');
+            }
+        }
+
+        function updateTabCounts() {
+            const all = Object.entries(state.analysis).filter(([_, a]) => a?.action !== 'HOLD');
+            document.getElementById('tab-confluence').textContent = all.length;
+            document.getElementById('tab-volume').textContent = state.universe.slice(0, 20).length;
+            document.getElementById('tab-movers1h').textContent = Object.values(state.tickers).filter(t => Math.abs(t.change1h) > 2).length;
+            document.getElementById('tab-movers24h').textContent = Object.values(state.tickers).filter(t => Math.abs(t.change24h) > 5).length;
+            document.getElementById('tab-volatility').textContent = Object.values(state.indicators).filter(i => i['1h']?.atrPct > 3).length;
+        }
+
+        function getFilteredList() {
+            let list = [];
+            
+            switch (state.tab) {
+                case 'confluence':
+                    list = Object.entries(state.analysis)
+                        .filter(([_, a]) => a?.action !== 'HOLD')
+                        .sort((a, b) => b[1].conf - a[1].conf)
+                        .map(([sym]) => sym);
+                    break;
+                case 'volume':
+                    list = [...state.universe].slice(0, 30);
+                    break;
+                case 'movers1h':
+                    list = Object.entries(state.tickers)
+                        .filter(([sym]) => state.universe.includes(sym))
+                        .sort((a, b) => Math.abs(b[1].change1h) - Math.abs(a[1].change1h))
+                        .slice(0, 30)
+                        .map(([sym]) => sym);
+                    break;
+                case 'movers24h':
+                    list = Object.entries(state.tickers)
+                        .filter(([sym]) => state.universe.includes(sym))
+                        .sort((a, b) => Math.abs(b[1].change24h) - Math.abs(a[1].change24h))
+                        .slice(0, 30)
+                        .map(([sym]) => sym);
+                    break;
+                case 'volatility':
+                    list = Object.entries(state.indicators)
+                        .filter(([sym, ind]) => state.universe.includes(sym) && ind['1h']?.atrPct)
+                        .sort((a, b) => (b[1]['1h']?.atrPct || 0) - (a[1]['1h']?.atrPct || 0))
+                        .slice(0, 30)
+                        .map(([sym]) => sym);
+                    break;
+            }
+            
+            return list;
+        }
+
+        function renderTopPicks() {
+            // Top 5 BUY
+            const buys = Object.entries(state.analysis)
+                .filter(([_, a]) => a?.action === 'BUY' && a.tradeBadge !== 'RISK' && a.conf >= 55)
+                .sort((a, b) => {
+                    // Sort by: tradeBadge OK first, then conf, then entry timing
+                    const aScore = (a[1].tradeBadge === 'OK' ? 100 : 0) + a[1].conf + (a[1].entryTiming === 'OPTIMAL' ? 10 : a[1].entryTiming === 'BON' ? 5 : 0);
+                    const bScore = (b[1].tradeBadge === 'OK' ? 100 : 0) + b[1].conf + (b[1].entryTiming === 'OPTIMAL' ? 10 : b[1].entryTiming === 'BON' ? 5 : 0);
+                    return bScore - aScore;
+                })
+                .slice(0, 5);
+            
+            const buyList = document.getElementById('top-buy-list');
+            if (buys.length === 0) {
+                buyList.innerHTML = '<div style="padding:1rem;text-align:center;color:var(--text-muted);font-size:.7rem">Aucun signal ACHAT qualifié</div>';
+            } else {
+                buyList.innerHTML = buys.map(([sym, a], i) => {
+                    const t = state.tickers[sym];
+                    const rankClass = i === 0 ? 'gold' : i === 1 ? 'silver' : i === 2 ? 'bronze' : 'normal';
+                    const timingClass = a.entryTiming?.toLowerCase().replace('é', 'e') || 'acceptable';
+                    return `<div class="top-item" onclick="openBeginnerAnalysis('${sym}')">
+                        <div class="top-rank ${rankClass}">${i + 1}</div>
+                        <div class="top-info"><span class="top-symbol">${sym}</span><span class="top-conf positive">${a.conf.toFixed(0)}%</span></div>
+                        <span class="top-timing ${timingClass}">${a.entryTiming || '--'}</span>
+                        <div class="top-rr"><div class="top-rr-value">${a.rr.rr1.toFixed(1)}R</div><div class="top-rr-label">TP1</div></div>
+                        <span class="top-badge ${a.tradeBadge === 'OK' ? 'ok' : 'watch'}">${a.tradeBadge === 'OK' ? '✅ OK' : '👀'}</span>
+                    </div>`;
+                }).join('');
+            }
+            
+            // Top 5 SELL / EXIT
+            const sells = Object.entries(state.analysis)
+                .filter(([_, a]) => a?.action === 'SELL' && a.conf >= 55)
+                .sort((a, b) => b[1].conf - a[1].conf)
+                .slice(0, 5);
+            
+            const sellList = document.getElementById('top-sell-list');
+            if (sells.length === 0) {
+                sellList.innerHTML = '<div style="padding:1rem;text-align:center;color:var(--text-muted);font-size:.7rem">Aucun signal VENTE</div>';
+            } else {
+                sellList.innerHTML = sells.map(([sym, a], i) => {
+                    const rankClass = i === 0 ? 'gold' : i === 1 ? 'silver' : i === 2 ? 'bronze' : 'normal';
+                    const hasUrgent = a.exitRules?.some(r => r.urgent);
+                    return `<div class="top-item" onclick="openBeginnerAnalysis('${sym}')">
+                        <div class="top-rank ${rankClass}">${i + 1}</div>
+                        <div class="top-info"><span class="top-symbol">${sym}</span><span class="top-conf negative">${a.conf.toFixed(0)}%</span></div>
+                        <span class="top-timing ${hasUrgent ? 'tardif' : 'acceptable'}">${hasUrgent ? '⚠️ URGENT' : a.str}</span>
+                        <div class="top-rr"><div class="top-rr-value">${a.rr.rr1.toFixed(1)}R</div><div class="top-rr-label">TP1</div></div>
+                        <span class="top-badge ${a.tradeBadge === 'OK' ? 'ok' : 'watch'}">${a.tradeBadge === 'OK' ? '✅' : '👀'}</span>
+                    </div>`;
+                }).join('');
+            }
+        }
+
+        function renderScanner() {
+            const grid = document.getElementById('scanner-grid');
+            const list = getFilteredList();
+            
+            if (list.length === 0) {
+                grid.innerHTML = '<div style="grid-column:1/-1;padding:2rem;text-align:center;color:var(--text-muted)">Aucun résultat</div>';
+                return;
+            }
+            
+            grid.innerHTML = list.map(sym => {
+                const t = state.tickers[sym];
+                const a = state.analysis[sym];
+                const ind = state.indicators[sym]?.['1h'];
+                if (!t) return '';
+                
+                const isBuy = a?.action === 'BUY';
+                const isSell = a?.action === 'SELL';
+                const cardClass = a?.str === 'FORT' ? (isBuy ? 'strong-buy' : 'strong-sell') : (isBuy ? 'buy' : isSell ? 'sell' : '');
+                
+                const mtfDots = TFS.map(tf => {
+                    const s = a?.a?.[tf]?.sig || 'neut';
+                    const c = s.includes('buy') ? 'bull' : s.includes('sell') ? 'bear' : 'neut';
+                    return `<div class="scan-dot ${c}" title="${tf}"></div>`;
+                }).join('');
+                
+                return `<div class="scan-card ${cardClass}" onclick="selectCoin('${sym}')">
+                    <div class="scan-header">
+                        <div class="scan-crypto">
+                            <div class="scan-icon"><img src="https://lcw.nyc3.cdn.digitaloceanspaces.com/production/currencies/32/${sym.toLowerCase()}.png" onerror="this.style.display='none'"></div>
+                            <div>
+                                <div class="scan-name">${sym}/USDT</div>
+                                <div class="scan-price">$${fmt(t.price)}</div>
+                            </div>
+                        </div>
+                        <div class="scan-signal">
+                            ${a?.action !== 'HOLD' ? `<span class="scan-tag ${isBuy ? 'buy' : 'sell'}">${isBuy ? '🟢' : '🔴'} ${a.str}</span>` : ''}
+                            <span class="scan-conf ${isBuy ? 'positive' : isSell ? 'negative' : ''}">${a?.conf?.toFixed(0) || '--'}%</span>
+                        </div>
+                    </div>
+                    <div class="scan-body">
+                        <div class="scan-row">
+                            <span class="scan-label">24h</span>
+                            <span class="scan-value ${t.change24h >= 0 ? 'positive' : 'negative'}">${t.change24h >= 0 ? '+' : ''}${t.change24h.toFixed(1)}%</span>
+                        </div>
+                        <div class="scan-row">
+                            <span class="scan-label">RSI</span>
+                            <span class="scan-value ${ind?.rsi < 40 ? 'positive' : ind?.rsi > 60 ? 'negative' : ''}">${ind?.rsi?.toFixed(0) || '--'}</span>
+                        </div>
+                        <div class="scan-row">
+                            <span class="scan-label">MTF</span>
+                            <div class="scan-mtf">${mtfDots}</div>
+                        </div>
+                        ${a?.action !== 'HOLD' ? `
+                        <div class="scan-levels">
+                            <div class="scan-lvl"><div class="scan-lvl-label">Entry</div><div class="scan-lvl-value">$${fmt(a.levels?.entry)}</div></div>
+                            <div class="scan-lvl"><div class="scan-lvl-label">SL</div><div class="scan-lvl-value negative">$${fmt(a.levels?.sl)}</div></div>
+                            <div class="scan-lvl"><div class="scan-lvl-label">TP1</div><div class="scan-lvl-value positive">$${fmt(a.levels?.tp1)}</div></div>
+                            <div class="scan-lvl"><div class="scan-lvl-label">R:R</div><div class="scan-lvl-value">${a.rr?.rr1?.toFixed(1) || '--'}</div></div>
+                        </div>
+                        ` : ''}
+                    </div>
+                    <div class="scan-footer">
+                        <div class="scan-reason">${a?.reason || 'Vol: $' + fmtL(t.volume)}</div>
+                        ${a?.tradeBadge ? `<span class="quality-badge ${a.tradeBadge === 'OK' ? 'ok' : a.tradeBadge === 'WATCH' ? 'watch' : 'risk'}">${a.tradeBadge === 'OK' ? '✅ TRADE' : a.tradeBadge === 'WATCH' ? '👀 WATCH' : '⚠️'}</span>` : ''}
+                    </div>
+                </div>`;
+            }).join('');
+        }
+
+        function renderDetail(sym) {
+            const t = state.tickers[sym];
+            const a = state.analysis[sym];
+            const ind = state.indicators[sym]?.['1h'];
+            if (!t) return;
+            
+            document.getElementById('detail-icon').innerHTML = `<img src="https://lcw.nyc3.cdn.digitaloceanspaces.com/production/currencies/32/${sym.toLowerCase()}.png" onerror="this.parentElement.innerHTML='${sym[0]}'">`;
+            document.getElementById('detail-name').textContent = sym;
+            document.getElementById('detail-pair').textContent = sym + '/USDT';
+            document.getElementById('detail-price').textContent = '$' + fmt(t.price);
+            
+            const chgEl = document.getElementById('detail-change');
+            chgEl.textContent = (t.change24h >= 0 ? '+' : '') + t.change24h.toFixed(1) + '%';
+            chgEl.className = 'detail-change ' + (t.change24h >= 0 ? 'pos' : 'neg');
+            
+            document.getElementById('detail-vol').textContent = '$' + fmtL(t.volume);
+            document.getElementById('detail-atr').textContent = '$' + fmt(ind?.atr || 0);
+            document.getElementById('detail-high').textContent = '$' + fmt(t.high);
+            document.getElementById('detail-low').textContent = '$' + fmt(t.low);
+            
+            // Signal box
+            const sigBox = document.getElementById('signal-box');
+            const isBuy = a?.action === 'BUY';
+            const isSell = a?.action === 'SELL';
+            sigBox.className = 'signal-box ' + (isBuy ? 'buy' : isSell ? 'sell' : 'hold');
+            document.getElementById('signal-action').textContent = a?.action === 'BUY' ? `🟢 ACHAT ${a.str}` : a?.action === 'SELL' ? `🔴 VENTE ${a.str}` : '⏸️ ATTENDRE';
+            document.getElementById('signal-meta').textContent = `Confiance: ${a?.conf?.toFixed(0) || '--'}% | Score: ${a?.ts?.toFixed(0) || '--'} | Qualité: ${a?.quality?.toFixed(0) || '--'}`;
+            
+            // MTF mini
+            document.getElementById('mtf-mini').innerHTML = TFS.map(tf => {
+                const tfA = a?.a?.[tf];
+                const tfInd = state.indicators[sym]?.[tf];
+                const sig = tfA?.sig || 'neut';
+                const c = sig.includes('buy') ? 'bull' : sig.includes('sell') ? 'bear' : '';
+                return `<div class="mtf-mini-item ${c}">
+                    <div class="mtf-mini-tf">${tf}</div>
+                    <div class="mtf-mini-val">${tfInd?.rsi?.toFixed(0) || '--'}</div>
+                </div>`;
+            }).join('');
+            
+            // Entry timing
+            const entryBadge = document.getElementById('entry-badge');
+            entryBadge.textContent = a?.entryTiming || '--';
+            entryBadge.className = 'entry-timing-badge ' + (a?.entryTiming?.toLowerCase().replace('é', 'e') || 'acceptable');
+            document.getElementById('entry-quality').textContent = a?.tradeBadge === 'OK' ? '✅ OK TRADE' : a?.tradeBadge === 'WATCH' ? '👀 WATCH' : '⚠️ RISQUÉ';
+            document.getElementById('entry-note').textContent = a?.entryNote || '--';
+            
+            // Levels
+            if (a?.levels) {
+                document.getElementById('levels-grid').innerHTML = `
+                    <div class="level-item"><div class="level-label">${isSell ? 'Vente' : 'Entrée'}</div><div class="level-value">$${fmt(a.levels.entry)}</div></div>
+                    <div class="level-item"><div class="level-label">Stop Loss</div><div class="level-value negative">$${fmt(a.levels.sl)}</div><div class="level-pct negative">-${a.levels.slPct?.toFixed(1)}%</div></div>
+                    <div class="level-item"><div class="level-label">TP1 (Swing)</div><div class="level-value positive">$${fmt(a.levels.tp1)}</div></div>
+                    <div class="level-item"><div class="level-label">TP2 (Ext)</div><div class="level-value positive">$${fmt(a.levels.tp2)}</div></div>
+                `;
+            }
+            
+            // R:R
+            if (a?.rr) {
+                document.getElementById('rr-box').innerHTML = `
+                    <div class="rr-item"><div class="rr-label">Risk (SL%)</div><div class="rr-value">${a.levels?.slPct?.toFixed(1) || '--'}%</div></div>
+                    <div class="rr-item"><div class="rr-label">R:R TP1</div><div class="rr-value ${a.rr.rr1 >= 1 ? 'good' : 'bad'}">${a.rr.rr1.toFixed(2)}</div></div>
+                    <div class="rr-item"><div class="rr-label">R:R TP2</div><div class="rr-value ${a.rr.rr2 >= 2 ? 'good' : 'bad'}">${a.rr.rr2.toFixed(2)}</div></div>
+                `;
+            }
+            
+            // Exit rules
+            document.getElementById('exit-list').innerHTML = (a?.exitRules || []).map(r => 
+                `<div class="exit-item ${r.urgent ? 'urgent' : ''}">
+                    <span class="exit-type">${r.type}</span>
+                    <span class="exit-cond">${r.cond}</span>
+                    <span class="exit-act">${r.act}</span>
+                </div>`
+            ).join('') || '<div style="color:var(--text-muted);font-size:.65rem">Pas de signal actif</div>';
+        }
+
+        // ===== ALERTS =====
+        function checkAlerts() {
+            const now = Date.now();
+            for (const [sym, a] of Object.entries(state.analysis)) {
+                if (!a || a.action === 'HOLD') continue;
+                if (state.alertCooldowns[sym] && now - state.alertCooldowns[sym] < CONFIG.ALERT_COOLDOWN) continue;
+                
+                // Alert conditions (more flexible now)
+                const hasUrgent = a.exitRules?.some(r => r.urgent);
+                const isStrong = a.str === 'FORT' && a.conf >= 60;
+                const isGoodTrade = a.tradeBadge === 'OK' && a.conf >= 55;
+                const isModerate = a.str === 'MODÉRÉ' && a.conf >= 65;
+                
+                if (hasUrgent || isStrong || isGoodTrade || isModerate) {
+                    showAlert(sym, a);
+                    state.alertCooldowns[sym] = now;
+                    break; // One alert at a time
+                }
+            }
+        }
+
+        function showAlert(sym, a) {
+            const banner = document.getElementById('alert-banner');
+            const isSell = a.action === 'SELL';
+            banner.className = 'alert-banner show ' + (isSell ? 'sell' : 'buy');
+            document.getElementById('alert-icon').textContent = isSell ? '🔴' : '🟢';
+            document.getElementById('alert-title').textContent = `${a.action} ${a.str} - ${sym}/USDT`;
+            document.getElementById('alert-desc').textContent = `${a.reason} | Conf: ${a.conf.toFixed(0)}% | R:R ${a.rr?.rr1?.toFixed(1) || '--'}`;
+            state.currentAlertSym = sym;
+            playSound(isSell);
+            setTimeout(closeAlert, 10000);
+        }
+
+        function closeAlert() { document.getElementById('alert-banner').classList.remove('show'); }
+        function viewAlert() { if (state.currentAlertSym) openBeginnerAnalysis(state.currentAlertSym); closeAlert(); }
+        
+        function playSound(isSell = false) { 
+            try { 
+                const ctx = new (window.AudioContext || window.webkitAudioContext)(); 
+                const o = ctx.createOscillator(); 
+                const g = ctx.createGain(); 
+                o.connect(g); 
+                g.connect(ctx.destination); 
+                
+                // Different sound for buy vs sell
+                if (isSell) {
+                    // Descending tone for sell
+                    o.frequency.setValueAtTime(600, ctx.currentTime);
+                    o.frequency.linearRampToValueAtTime(400, ctx.currentTime + 0.2);
+                } else {
+                    // Ascending tone for buy
+                    o.frequency.setValueAtTime(400, ctx.currentTime);
+                    o.frequency.linearRampToValueAtTime(800, ctx.currentTime + 0.15);
+                    o.frequency.linearRampToValueAtTime(600, ctx.currentTime + 0.25);
+                }
+                
+                g.gain.setValueAtTime(0.15, ctx.currentTime);
+                g.gain.linearRampToValueAtTime(0, ctx.currentTime + 0.3);
+                
+                o.start(ctx.currentTime); 
+                o.stop(ctx.currentTime + 0.3); 
+            } catch(e) { console.log('Audio error:', e); } 
+        }
+
+        // ===== UTILS =====
+        function fmt(p) { if (!p || isNaN(p)) return '0'; if (p >= 1000) return p.toLocaleString('en', {maximumFractionDigits:0}); if (p >= 1) return p.toFixed(2); if (p >= 0.0001) return p.toFixed(4); return p.toFixed(6); }
+        function fmtL(n) { if (n >= 1e12) return (n/1e12).toFixed(1)+'T'; if (n >= 1e9) return (n/1e9).toFixed(1)+'B'; if (n >= 1e6) return (n/1e6).toFixed(1)+'M'; return (n/1e3).toFixed(1)+'K'; }
+
+        function selectCoin(sym) {
+            state.selected = sym;
+            renderDetail(sym);
+            // Highlight in scanner
+            document.querySelectorAll('.scan-card').forEach(c => c.style.boxShadow = '');
+            event?.target?.closest('.scan-card')?.style && (event.target.closest('.scan-card').style.boxShadow = '0 0 0 2px var(--blue)');
+        }
+
+        function setTab(tab) {
+            state.tab = tab;
+            document.querySelectorAll('.universe-tab').forEach(t => t.classList.remove('active'));
+            document.querySelector(`.universe-tab[onclick="setTab('${tab}')"]`)?.classList.add('active');
+            renderScanner();
+        }
+
+        // ===== MAIN LOOP =====
+        async function init() {
+            setStatus('loading', 'Initialisation...');
+            
+            // Initial fetch
+            await fetchTickers();
+            await fetchAllKlines();
+            calcAllIndicatorsForAll();
+            runAllAnalysis();
+            
+            setStatus('live', 'Binance Live ✓');
+            updateTabCounts();
+            renderTopPicks();
+            renderScanner();
+            if (state.universe.length > 0) selectCoin(state.universe[0]);
+            
+            // Check alerts on first load (after small delay for UI)
+            setTimeout(checkAlerts, 2000);
+            
+            // Ticker refresh (fast)
+            setInterval(async () => {
+                await fetchTickers();
+                updateMarketStats();
+                updateTabCounts();
+            }, CONFIG.REFRESH_TICKER);
+            
+            // Full refresh (slow)
+            setInterval(async () => {
+                setStatus('loading', 'Mise à jour...');
+                await fetchAllKlines();
+                calcAllIndicatorsForAll();
+                runAllAnalysis();
+                setStatus('live', 'Binance Live ✓');
+                renderTopPicks();
+                if (state.mode === 'futures') renderFuturesSection();
+                renderScanner();
+                if (state.selected) renderDetail(state.selected);
+                checkAlerts();
+            }, CONFIG.REFRESH_KLINES);
+        }
+
+        // Expose functions
+        window.selectCoin = selectCoin;
+        window.setTab = setTab;
+        window.setMode = setMode;
+        window.closeAlert = closeAlert;
+        window.viewAlert = viewAlert;
+        window.openBeginnerAnalysis = openBeginnerAnalysis;
+        window.closeModal = closeModal;
+
+        init();
+    </script>
+</body>
+</html>
